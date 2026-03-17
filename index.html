@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Missionaries & Cannibals Visualizer</title>
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+body{background:#0f172a;color:white;font-family:Inter}
+.bank{background:linear-gradient(180deg,#22c55e,#166534);border-radius:20px}
+.river{background:linear-gradient(180deg,#0ea5e9,#0369a1)}
+.character{font-size:2.5rem}
+.boat{font-size:3rem;transition:transform 1s}
+.boat-left{transform:translateX(-40%)}
+.boat-right{transform:translateX(180%)}
+.panel{background:rgba(30,41,59,.85);backdrop-filter:blur(10px)}
+.tree{max-height:200px;overflow:auto;font-size:13px;color:#cbd5f5}
+</style>
+</head>
+
+<body class="flex flex-col items-center p-6">
+
+<h1 class="text-4xl font-bold mb-4">AI Puzzle Solver Hub</h1>
+<p class="text-slate-300 mb-6 text-center max-w-xl">
+Interactive demonstration of the Missionaries & Cannibals puzzle solved using AI search.
+</p>
+
+<div class="flex w-full max-w-5xl h-[300px] mb-6">
+
+<div id="left" class="bank w-1/3 flex flex-wrap gap-2 p-3"></div>
+
+<div class="river w-1/3 flex items-center relative">
+<div id="boat" class="boat boat-left absolute left-10">🛶</div>
+</div>
+
+<div id="right" class="bank w-1/3 flex flex-wrap gap-2 p-3"></div>
+
+</div>
+
+<div class="panel w-full max-w-4xl p-5 rounded-xl">
+
+<div id="msg" class="mb-3 text-center text-lg">Start exploring the puzzle!</div>
+
+<div class="flex flex-wrap gap-3 justify-center mb-4">
+
+<button onclick="move(1,0)" class="bg-slate-700 px-4 py-2 rounded">1 🧑‍🎓</button>
+<button onclick="move(2,0)" class="bg-slate-700 px-4 py-2 rounded">2 🧑‍🎓</button>
+<button onclick="move(0,1)" class="bg-slate-700 px-4 py-2 rounded">1 👹</button>
+<button onclick="move(0,2)" class="bg-slate-700 px-4 py-2 rounded">2 👹</button>
+<button onclick="move(1,1)" class="bg-slate-700 px-4 py-2 rounded">1 🧑‍🎓 & 1 👹</button>
+
+<button onclick="aiSolve()" class="bg-purple-600 px-4 py-2 rounded">🤖 AI Solve</button>
+<button onclick="resetGame()" class="bg-red-600 px-4 py-2 rounded">Reset</button>
+
+</div>
+
+<div class="grid grid-cols-2 gap-4">
+
+<div>
+<h3 class="font-bold mb-2">AI Solution Steps</h3>
+<pre id="steps" class="text-sm text-slate-300"></pre>
+</div>
+
+<div>
+<h3 class="font-bold mb-2">Search Tree (BFS States)</h3>
+<div id="tree" class="tree"></div>
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+let state={mL:3,cL:3,mR:0,cR:0,boat:"left"}
+
+function render(){
+
+let L=document.getElementById("left")
+let R=document.getElementById("right")
+let boat=document.getElementById("boat")
+
+L.innerHTML=""
+R.innerHTML=""
+
+for(let i=0;i<state.mL;i++)L.innerHTML+="<div class='character'>🧑‍🎓</div>"
+for(let i=0;i<state.cL;i++)L.innerHTML+="<div class='character'>👹</div>"
+
+for(let i=0;i<state.mR;i++)R.innerHTML+="<div class='character'>🧑‍🎓</div>"
+for(let i=0;i<state.cR;i++)R.innerHTML+="<div class='character'>👹</div>"
+
+boat.className="boat "+(state.boat=="left"?"boat-left":"boat-right")
+
+}
+
+function valid(m,c){return (m==0||m>=c)&&m>=0&&c>=0&&m<=3&&c<=3}
+
+function move(m,c){
+
+let s={...state}
+
+if(state.boat=="left"){
+s.mL-=m;s.cL-=c;s.mR+=m;s.cR+=c;s.boat="right"
+}else{
+s.mL+=m;s.cL+=c;s.mR-=m;s.cR-=c;s.boat="left"
+}
+
+if(!valid(s.mL,s.cL)||!valid(s.mR,s.cR)){
+document.getElementById("msg").innerText="❌ Invalid move!"
+return
+}
+
+state=s
+render()
+
+if(state.mR==3&&state.cR==3)
+document.getElementById("msg").innerText="🎉 You solved it!"
+
+}
+
+function aiSolve(){
+
+let start=[3,3,1]
+let queue=[[start,[]]]
+let visited=new Set()
+let tree=document.getElementById("tree")
+tree.innerHTML=""
+
+let moves=[[1,0],[2,0],[0,1],[0,2],[1,1]]
+
+while(queue.length){
+
+let [s,path]=queue.shift()
+let [m,c,b]=s
+
+tree.innerHTML+=`(${m},${c},${b?"L":"R"})<br>`
+
+if(m==0&&c==0){
+animate([...path,s])
+return
+}
+
+let key=s.toString()
+if(visited.has(key))continue
+visited.add(key)
+
+for(let [dm,dc] of moves){
+
+let nm=b?m-dm:m+dm
+let nc=b?c-dc:c+dc
+let nb=b?0:1
+
+let om=3-nm
+let oc=3-nc
+
+if(valid(nm,nc)&&valid(om,oc))
+queue.push([[nm,nc,nb],[...path,s]])
+
+}
+
+}
+
+}
+
+function animate(sol){
+
+let i=0
+let text="AI Solution:\n\n"
+
+let interval=setInterval(()=>{
+
+let s=sol[i]
+
+state={
+mL:s[0],
+cL:s[1],
+mR:3-s[0],
+cR:3-s[1],
+boat:s[2]?"left":"right"
+}
+
+render()
+
+text+=`Step ${i}: (${s[0]},${s[1]},${s[2]?"L":"R"})\n`
+document.getElementById("steps").innerText=text
+
+i++
+
+if(i>=sol.length)clearInterval(interval)
+
+},1200)
+
+}
+
+function resetGame(){
+
+state={mL:3,cL:3,mR:0,cR:0,boat:"left"}
+document.getElementById("steps").innerText=""
+document.getElementById("tree").innerHTML=""
+document.getElementById("msg").innerText="Game reset"
+render()
+
+}
+
+render()
+
+</script>
+
+</body>
+</html>
